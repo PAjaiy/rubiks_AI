@@ -56,6 +56,7 @@ class GraphicRubiksCube:
             if any(pos)
         }
         self.camera = CubeCamera(yaw_deg, pitch_deg)
+        self.anim = None
 
     def update_rotation (self, yaw_deg, pitch_deg):
         self.camera.rotate_camera(-yaw_deg, -pitch_deg)
@@ -86,11 +87,11 @@ class GraphicRubiksCube:
         for pos, normal_to_color in self.cubies.items():
             for normal in NORMALS:
                 quad = self.get_raw_poly(pos, normal, 0.5, 0.5)
-                polygons.append((quad, normal, "C"))
+                polygons.append((quad, normal, "C", pos))
             
             for normal, color in normal_to_color.items():
                 poly = self.get_raw_poly(pos, normal, 0.43, 0.502, 0.08)
-                polygons.append((poly, normal, color))
+                polygons.append((poly, normal, color, pos))
 
         return polygons
 
@@ -98,7 +99,7 @@ class GraphicRubiksCube:
         raw_polygons = self.get_raw_polygons()
         proj_polygons = []
 
-        for raw_poly, normal, color in raw_polygons:
+        for raw_poly, normal, color, pos in raw_polygons:
             cam_normal = self.camera.to_camera(normal)
             if cam_normal.z <= 0: continue
 
@@ -106,7 +107,48 @@ class GraphicRubiksCube:
             average_dist = sum(vertex.z for vertex in trans_poly) / len(trans_poly)
             proj_poly = [self.camera.project(vertex, screen_center) for vertex in trans_poly]
 
-            proj_polygons.append((average_dist, proj_poly, color, cam_normal))
+            proj_polygons.append((average_dist, proj_poly, color, normal, pos))
 
         proj_polygons.sort(key = lambda item: item[0])
-        return [(proj_poly, color, normal) for _, proj_poly, color, normal in proj_polygons]
+        return [(proj_poly, color, normal, pos) for _, proj_poly, color, normal, pos in proj_polygons]
+
+    def process_swipe (self, pos, normal, disp, cube_center):
+        normal_vector = Vector3(normal)
+        
+        t1 = Vector3(normal_vector.y, normal_vector.z, normal_vector.x)
+        t2 = normal_vector.cross(t1)
+
+        p0 = self.camera.project(self.camera.to_camera(Vector3(0, 0, 0)), cube_center)
+        p1 = self.camera.project(self.camera.to_camera(t1), cube_center)
+        p2 = self.camera.project(self.camera.to_camera(t2), cube_center)
+
+        proj_t1 = Vector3(p1[0] - p0[0], p1[1] - p0[1], 0).normalize()
+        proj_t2 = Vector3(p2[0] - p0[0], p2[1] - p0[1], 0).normalize()
+
+        score_1 = disp[0] * proj_t1.x + disp[1] * proj_t1.y
+        score_2 = disp[0] * proj_t2.x + disp[1] * proj_t2.y
+
+        if abs(score_1) > abs(score_2): self.twist(pos, normal, t1 if score_1 > 0 else -t1)
+        else: self.twist(pos, normal, t2 if score_2 > 0 else -t2)
+
+    def twist (self, pos, normal, tangent):
+        normal_vector = Vector3(normal)
+        rot_axis = normal_vector.cross(tangent)
+
+        rot_axis_idx = -1
+        for axis_idx in range(3):
+            if rot_axis[axis_idx] != 0:
+                rot_axis_idx = axis_idx
+
+        layer_val = pos[rot_axis_idx]
+
+        def rotate(v):
+            r = Vector3(v).rotate(90, rot_axis)
+            return (round(r.x), round(r.y), round(r.z))
+
+        new_cubies = {}
+        for pos, normal_to_color in self.cubies.items():
+            if pos[rot_axis_idx] != layer_val: new_cubies[pos] = normal_to_color
+            else: new_cubies[rotate(pos)] = {rotate(normal): color for normal, color in normal_to_color.items()}
+
+        self.cubies = new_cubies

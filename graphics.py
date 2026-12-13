@@ -23,13 +23,24 @@ def correct_color(color, normal):
     brightness = 0.74 + 0.26 * facing
     return tuple(min(255, int(c * brightness)) for c in color)
 
-def point_in_polygon(pt, poly):
+def on_segment(x1, y1, x2, y2, x, y):
+    c = (x - x1) * (y2 - y1) - (y - y1) * (x2 - x1)
+    if c != 0: return False
+    return (min(x1, x2) <= x <= max(x1, x2) and min(y1, y2) <= y <= max(y1, y2))
+
+def inside_polygon(pt, poly):
     px, py = pt
-    inside = 0
     n = len(poly)
+    inside = 0
+
     for i in range(n):
         x1, y1 = poly[i]
-        x2, y2 = poly[(i + 1) % n]
+        x2, y2 = poly[(i+1)%n]
+
+        if on_segment(x1, y1, x2, y2, px, py): return 1
+        inside ^= ((y1 > py) != (y2 > py) and px < x1 + (x2 - x1) * (py - y1) / (y2 - y1))
+
+    return inside
 
 if __name__ == "__main__":
     # pygame starts
@@ -44,8 +55,11 @@ if __name__ == "__main__":
 
     running = True
     orbiting = False
+    grabbed_state = None
 
     while running:
+        projected_polygons = cube.get_projected_polygons(cube_center)
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
@@ -53,6 +67,11 @@ if __name__ == "__main__":
 
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if event.button == 3: orbiting = True
+                elif event.button == 1 and cube.anim == None:
+                    for proj_poly, color, normal, pos in projected_polygons[::-1]:
+                        if color != "C" and inside_polygon(event.pos, proj_poly):
+                            grabbed_state = (pos, normal, event.pos)
+                            break
 
             elif event.type == pygame.MOUSEMOTION and orbiting:
                 dx, dy = event.rel
@@ -60,14 +79,19 @@ if __name__ == "__main__":
 
             elif event.type == pygame.MOUSEBUTTONUP:
                 if event.button == 3: orbiting = False
+                elif event.button == 1 and grabbed_state is not None:
+                    pos, normal, start_pos = grabbed_state
+                    end_pos = event.pos
+                    disp = (end_pos[0] - start_pos[0], end_pos[1] - start_pos[1])
+                    if (disp[0]**2 + disp[1]**2) ** 0.5 > 20: cube.process_swipe(pos, normal, disp, cube_center)
+                    grabbed_state = None
 
         screen.fill(LIGHT_GREY)
         cube_rect = pygame.Rect(0, 0, screen_height, screen_height)
         pygame.draw.rect(screen, DARK_GREY, cube_rect)
 
-        projected_polygons = cube.get_projected_polygons(cube_center)
-        for proj_poly, color, normal in projected_polygons:
-            rgb = correct_color(COLOR_TO_RGB[color], normal)
+        for proj_poly, color, normal, _ in projected_polygons:
+            rgb = correct_color(COLOR_TO_RGB[color], cube.camera.to_camera(normal))
             pygame.draw.polygon(screen, rgb, proj_poly, width=0)
 
             if color != "C":
