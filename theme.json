@@ -1,0 +1,22 @@
+{
+    "button": {
+        "colours": {
+            "normal_bg": "#2b2d42",
+            "hovered_bg": "#3d405b",
+            "active_bg": "#ef233c",
+            "normal_text": "#edf2f4",
+            "hovered_text": "#ffffff",
+            "normal_border": "#8d99ae"
+        },
+        "font": {
+            "name": "comic_sans",
+            "size": "16",
+            "bold": "1"
+        },
+        "misc": {
+            "border_width": "2",
+            "shape": "rounded_rectangle",
+            "shape_corner_radius": "8"
+        }
+    }
+}

@@ -1,4 +1,5 @@
 import pygame
+import pygame_gui
 import pygame.gfxdraw
 import rubiks_cube
 
@@ -10,6 +11,27 @@ COLOR_TO_RGB = {
     "R": (192, 42, 54),
     "O": (232, 96, 24),
     "C": (15, 15, 15)
+}
+
+TWIST_KEYS = {
+    pygame.K_u: "U",
+    pygame.K_d: "D",
+    pygame.K_l: "L",
+    pygame.K_r: "R",
+    pygame.K_f: "F",
+    pygame.K_b: "B"
+}
+
+PATTERN_TO_MOVES = {
+    "Solved": "",
+    "Checkerboard": "U2 D2 F2 B2 L2 R2",
+    "Cube in a Cube": "F L F U' R U F2 L2 U' L' B D' B' L2 U",
+    "Cube in a Cube in a Cube": "U' L' U' F' R2 B' R F U B2 U B' L U' F U R F'",
+    "Superflip": "U R2 F B R B2 R U2 L B2 R U' D' R2 F R' L B2 U2 F2",
+    "Anaconda": "L U B' U' R L' B R' F B' D R D' F'",
+    "Python": "F2 R' B' U R' L F' L F' B D' R B L2",
+    "Cross": "U F B' L2 U2 L2 F' B U2 L2 U",
+    "Six Spots": "U D' R L' F B' U D'",
 }
 
 LIGHT_GREY = (33, 33, 33)
@@ -49,6 +71,22 @@ if __name__ == "__main__":
     screen_width = 800
     screen_height = 450
     screen = pygame.display.set_mode((screen_width, screen_height))
+    ui_manager = pygame_gui.UIManager((screen_width, screen_height), "theme.json")
+    clock = pygame.time.Clock()
+
+    shuffle_btn = pygame_gui.elements.UIButton(relative_rect = pygame.Rect((480, 75), (138, 42)), text = "Shuffle", manager = ui_manager)
+    solve_btn = pygame_gui.elements.UIButton(
+        relative_rect = pygame.Rect((632, 75), (138, 42)),
+        text = "Solve",
+        manager = ui_manager,
+        object_id = pygame_gui.core.ObjectID(object_id = "#solve_button")
+    )
+    pattern_dropdown = pygame_gui.elements.UIDropDownMenu(
+        options_list = list(PATTERN_TO_MOVES.keys()),
+        starting_option = "Checkerboard",
+        relative_rect = pygame.Rect((480, 135), (290, 40)),
+        manager = ui_manager,
+    )
 
     cube = rubiks_cube.GraphicRubiksCube(45, 20)
     cube_center = (screen_height / 2, screen_height / 2)
@@ -58,12 +96,30 @@ if __name__ == "__main__":
     grabbed_state = None
 
     while running:
+        time_delta = clock.tick(60) / 1000.0
         projected_polygons = cube.get_projected_polygons(cube_center)
 
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
                 break
+
+            if event.type == pygame_gui.UI_BUTTON_PRESSED:
+                if event.ui_element == shuffle_btn: cube.shuffle_cube()
+                elif event.ui_element == solve_btn:
+                    pass
+
+            elif event.type == pygame_gui.UI_DROP_DOWN_MENU_CHANGED:
+                if event.ui_element == pattern_dropdown:
+                    cube.apply_pattern(PATTERN_TO_MOVES[event.text])
+
+            if ui_manager.process_events(event):
+                continue
+
+            if event.type == pygame.KEYDOWN:
+                if event.key in TWIST_KEYS:
+                    clockwise = not bool(event.mod & pygame.KMOD_SHIFT)
+                    cube.twist_face(TWIST_KEYS[event.key], clockwise = clockwise)
 
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if event.button == 3: orbiting = True
@@ -83,8 +139,11 @@ if __name__ == "__main__":
                     pos, normal, start_pos = grabbed_state
                     end_pos = event.pos
                     disp = (end_pos[0] - start_pos[0], end_pos[1] - start_pos[1])
-                    if (disp[0]**2 + disp[1]**2) ** 0.5 > 20: cube.process_swipe(pos, normal, disp, cube_center)
                     grabbed_state = None
+
+                    if (disp[0]**2 + disp[1]**2) ** 0.5 > 20: cube.process_swipe(pos, normal, disp, cube_center)
+        
+        ui_manager.update(time_delta)
 
         screen.fill(LIGHT_GREY)
         cube_rect = pygame.Rect(0, 0, screen_height, screen_height)
@@ -100,7 +159,8 @@ if __name__ == "__main__":
                 pygame.draw.polygon(screen, edge_rgb, proj_poly, width=1)
             else:
                 pygame.draw.polygon(screen, DEEP_GREY, proj_poly, width=1)
-        
+
+        ui_manager.draw_ui(screen)
         pygame.display.update()
 
     pygame.quit()

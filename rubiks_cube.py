@@ -1,4 +1,5 @@
 import math
+import random
 from itertools import product
 from pygame.math import Vector3
 
@@ -9,6 +10,15 @@ NORMAL_TO_COLOR = {
     (0, 0, -1): "G",
     (1, 0, 0): "O",
     (0, -1, 0): "Y"
+}
+
+MOVE_TO_NORMALS = {
+    "U": (0, 1, 0),
+    "D": (0, -1, 0),
+    "L": (-1, 0, 0),
+    "R": (1, 0, 0),
+    "F": (0, 0, 1),
+    "B": (0, 0, -1)
 }
 
 NORMALS = [(0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1), (1, 0, 0), (0, -1, 0)]
@@ -25,11 +35,12 @@ class CubeCamera:
         self.rotate_camera(-cube_yaw, -cube_pitch)
 
     def rotate_camera (self, yaw_deg, pitch_deg):
-        up_axis = self.up
-        right_axis = self.right
-
+        up_axis = Vector3(self.up)
         for axis in (self.right, self.up, self.forward):
             axis.rotate_ip(yaw_deg, up_axis)
+
+        right_axis = Vector3(self.right)
+        for axis in (self.right, self.up, self.forward):
             axis.rotate_ip(pitch_deg, right_axis)
 
         self.forward.normalize_ip()
@@ -47,6 +58,12 @@ class CubeCamera:
 
 class GraphicRubiksCube:
     def __init__ (self, yaw_deg = 0, pitch_deg = 0):
+        self.cubies = {}
+        self.camera = CubeCamera(yaw_deg, pitch_deg)
+        self.anim = None
+        self.reset_cubies()
+
+    def reset_cubies(self):
         self.cubies = {
             pos : {
                 normal : color for normal, color in NORMAL_TO_COLOR.items()
@@ -55,9 +72,11 @@ class GraphicRubiksCube:
             for pos in product((-1, 0, 1), repeat=3) 
             if any(pos)
         }
-        self.camera = CubeCamera(yaw_deg, pitch_deg)
-        self.anim = None
-
+    
+    def find_axis_index(self, normal):
+        for axis_idx in range(3):
+            if normal[axis_idx] != 0: return axis_idx
+    
     def update_rotation (self, yaw_deg, pitch_deg):
         self.camera.rotate_camera(-yaw_deg, -pitch_deg)
 
@@ -135,20 +154,46 @@ class GraphicRubiksCube:
         normal_vector = Vector3(normal)
         rot_axis = normal_vector.cross(tangent)
 
-        rot_axis_idx = -1
-        for axis_idx in range(3):
-            if rot_axis[axis_idx] != 0:
-                rot_axis_idx = axis_idx
-
+        rot_axis_idx = self.find_axis_index(rot_axis)
         layer_val = pos[rot_axis_idx]
 
+        self.assign_new_colors(rot_axis, rot_axis_idx, layer_val)
+    
+    def twist_face (self, move, clockwise = True):
+        face_normal = Vector3(MOVE_TO_NORMALS[move])
+        norm_axis_idx = self.find_axis_index(face_normal)
+        layer_val = face_normal[norm_axis_idx]
+
+        rot_axis = -face_normal if clockwise else face_normal
+        self.assign_new_colors(rot_axis, norm_axis_idx, layer_val)
+
+    def assign_new_colors(self, norm_axis, norm_axis_idx, layer_val):
         def rotate(v):
-            r = Vector3(v).rotate(90, rot_axis)
+            r = Vector3(v).rotate(90, norm_axis)
             return (round(r.x), round(r.y), round(r.z))
 
         new_cubies = {}
         for pos, normal_to_color in self.cubies.items():
-            if pos[rot_axis_idx] != layer_val: new_cubies[pos] = normal_to_color
+            if pos[norm_axis_idx] != layer_val: new_cubies[pos] = normal_to_color
             else: new_cubies[rotate(pos)] = {rotate(normal): color for normal, color in normal_to_color.items()}
 
         self.cubies = new_cubies
+    
+    def shuffle_cube(self):
+        self.reset_cubies()
+        for _ in range(30):
+            random_move = random.choice(list(MOVE_TO_NORMALS.keys()))
+            random_bool = random.choice([True, False])
+            self.twist_face(random_move, random_bool)
+
+    def apply_pattern(self, moves_str):
+        self.reset_cubies()
+        
+        moves = []
+        for raw_move in moves_str.split():
+            if raw_move[-1] == "'": moves.append((raw_move[0], False))
+            elif len(raw_move) > 1 and raw_move[1:].isdigit(): moves.extend([(raw_move[0], True)] * int(raw_move[1:]))
+            elif len(raw_move) == 1: moves.append((raw_move[0], True))
+        
+        for move, clockwise in moves:
+            self.twist_face(move, clockwise)
