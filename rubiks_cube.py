@@ -14,7 +14,7 @@ NORMAL_TO_COLOR = {
 NORMALS = [(0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1), (1, 0, 0), (0, -1, 0)]
 
 class CubeCamera:
-    def __init__ (self, cube_yaw = 0, cube_pitch = 0, fov = 400, camera_distance = 6.0):
+    def __init__ (self, cube_yaw = 0, cube_pitch = 0, fov = 1050, camera_distance = 15.0):
         self.right = Vector3(1, 0, 0)
         self.up = Vector3(0, 1, 0)
         self.forward = Vector3(0, 0, 1)
@@ -89,7 +89,7 @@ class GraphicRubiksCube:
                 polygons.append((quad, normal, "C"))
             
             for normal, color in normal_to_color.items():
-                poly = self.get_raw_poly(pos, normal, 0.41, 0.502, 0.08)
+                poly = self.get_raw_poly(pos, normal, 0.43, 0.502, 0.08)
                 polygons.append((poly, normal, color))
 
         return polygons
@@ -99,13 +99,14 @@ class GraphicRubiksCube:
         proj_polygons = []
 
         for raw_poly, normal, color in raw_polygons:
-            if self.camera.to_camera(normal).z <= 0: continue
+            cam_normal = self.camera.to_camera(normal)
+            if cam_normal.z <= 0: continue
 
             trans_poly = [self.camera.to_camera(vertex) for vertex in raw_poly]
             average_dist = sum(vertex.z for vertex in trans_poly) / len(trans_poly)
             proj_poly = [self.camera.project(vertex, screen_center) for vertex in trans_poly]
 
-            proj_polygons.append((average_dist, proj_poly, color))
+            proj_polygons.append((average_dist, proj_poly, color, cam_normal))
 
         proj_polygons.sort(key = lambda item: item[0])
-        return [(proj_poly, color) for _, proj_poly, color in proj_polygons]
+        return [(proj_poly, color, normal) for _, proj_poly, color, normal in proj_polygons]
