@@ -1,0 +1,111 @@
+import math
+from itertools import product
+from pygame.math import Vector3
+
+NORMAL_TO_COLOR = {
+    (0, 1, 0): "W",
+    (0, 0, 1): "B",
+    (-1, 0, 0): "R",
+    (0, 0, -1): "G",
+    (1, 0, 0): "O",
+    (0, -1, 0): "Y"
+}
+
+NORMALS = [(0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1), (1, 0, 0), (0, -1, 0)]
+
+class CubeCamera:
+    def __init__ (self, cube_yaw = 0, cube_pitch = 0, fov = 400, camera_distance = 6.0):
+        self.right = Vector3(1, 0, 0)
+        self.up = Vector3(0, 1, 0)
+        self.forward = Vector3(0, 0, 1)
+
+        self.fov = fov
+        self.camera_distance = camera_distance
+
+        self.rotate_camera(-cube_yaw, -cube_pitch)
+
+    def rotate_camera (self, yaw_deg, pitch_deg):
+        up_axis = self.up
+        right_axis = self.right
+
+        for axis in (self.right, self.up, self.forward):
+            axis.rotate_ip(yaw_deg, up_axis)
+            axis.rotate_ip(pitch_deg, right_axis)
+
+        self.forward.normalize_ip()
+        self.right = self.up.cross(self.forward).normalize()
+        self.up = self.forward.cross(self.right).normalize()
+
+    def to_camera(self, v):
+        vec3_v = Vector3(v)
+        return Vector3(vec3_v.dot(self.right), vec3_v.dot(self.up), vec3_v.dot(self.forward))
+
+    def project(self, trans_v: Vector3, screen_center):
+        cx, cy = screen_center
+        scale = self.fov / (self.camera_distance - trans_v.z)
+        return (int(cx + trans_v.x * scale), int(cy - trans_v.y * scale))
+
+class GraphicRubiksCube:
+    def __init__ (self, yaw_deg = 0, pitch_deg = 0):
+        self.cubies = {
+            pos : {
+                normal : color for normal, color in NORMAL_TO_COLOR.items()
+                if sum(p * n for p, n in zip(pos, normal)) > 0
+            } 
+            for pos in product((-1, 0, 1), repeat=3) 
+            if any(pos)
+        }
+        self.camera = CubeCamera(yaw_deg, pitch_deg)
+
+    def update_rotation (self, yaw_deg, pitch_deg):
+        self.camera.rotate_camera(-yaw_deg, -pitch_deg)
+
+    def get_raw_poly (self, pos, normal, half_size = 0.42, offset = 0.5, radius = 0):
+        pos_vector, normal_vector = Vector3(pos), Vector3(normal)
+        quad_center = pos_vector + normal_vector * offset
+
+        inner = half_size - radius
+
+        t1 = Vector3(normal_vector.y, normal_vector.z, normal_vector.x)
+        t2 = normal_vector.cross(t1)
+
+        tang_offsets = [t1 + t2, -t1 + t2, -t1 - t2, t1 - t2]
+        if radius == 0: return [quad_center + tang_offsets[i] * inner for i in range(4)]
+        else:
+            return [
+                quad_center + tang_offsets[i] * inner + \
+                math.cos(angle := (math.pi/2) * (i + j/4)) * t1 * radius + \
+                math.sin(angle) * t2 * radius
+                for i in range(4)
+                for j in range(5)
+            ]
+
+    def get_raw_polygons (self):
+        polygons = []
+
+        for pos, normal_to_color in self.cubies.items():
+            for normal in NORMALS:
+                quad = self.get_raw_poly(pos, normal, 0.5, 0.5)
+                polygons.append((quad, normal, "C"))
+            
+            for normal, color in normal_to_color.items():
+                poly = self.get_raw_poly(pos, normal, 0.41, 0.502, 0.08)
+                polygons.append((poly, normal, color))
+
+        return polygons
+
+    def get_projected_polygons (self, screen_center):
+        raw_polygons = self.get_raw_polygons()
+        proj_polygons = []
+
+        for raw_poly, normal, color in raw_polygons:
+            if self.camera.to_camera(normal).z <= 0: continue
+
+            trans_poly = [self.camera.to_camera(vertex) for vertex in raw_poly]
+            average_dist = sum(vertex.z for vertex in trans_poly) / len(trans_poly)
+            proj_poly = [self.camera.project(vertex, screen_center) for vertex in trans_poly]
+
+            proj_polygons.append((average_dist, proj_poly, color))
+
+        proj_polygons.sort(key = lambda item: item[0])
+        return [(proj_poly, color) for _, proj_poly, color in proj_polygons]
