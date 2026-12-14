@@ -5,10 +5,10 @@ from pygame.math import Vector3
 
 NORMAL_TO_COLOR = {
     (0, 1, 0): "W",
-    (0, 0, 1): "B",
-    (-1, 0, 0): "R",
-    (0, 0, -1): "G",
-    (1, 0, 0): "O",
+    (0, 0, 1): "G",
+    (1, 0, 0): "R",
+    (0, 0, -1): "B",
+    (-1, 0, 0): "O",
     (0, -1, 0): "Y"
 }
 
@@ -21,7 +21,35 @@ MOVE_TO_NORMALS = {
     "B": (0, 0, -1)
 }
 
+FACE_AXES = {
+    "U": 0, "D": 0,
+    "L": 1, "R": 1,
+    "F": 2, "B": 2
+}
+
+MODIFIERS = ["", "'", "2"]
+BASE_MOVE_SET = ["U", "D", "L", "R", "F", "B"]
 NORMALS = [(0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1), (1, 0, 0), (0, -1, 0)]
+
+FAST_DURATION = 0.10
+SLOW_DURATION = 0.35
+
+def generate_scramble (length = 20):
+    scramble = []
+    prev_face, prev2_face = None, None
+    
+    while len(scramble) < length:
+        face = random.choice(BASE_MOVE_SET)
+        move = face + random.choice(MODIFIERS)
+
+        if face == prev_face: continue
+        if prev2_face and FACE_AXES[face] == FACE_AXES[prev_face] == FACE_AXES[prev2_face]: continue
+
+        scramble.append(move)
+        prev2_face = prev_face
+        prev_face = face
+
+    return scramble
 
 class CubeCamera:
     def __init__ (self, cube_yaw = 0, cube_pitch = 0, fov = 1050, camera_distance = 15.0):
@@ -76,16 +104,16 @@ class GraphicRubiksCube:
             if any(pos)
         }
 
-    def enqueue_twist (self, rot_axis, axis_idx, layer_val, target_angle = 90.0):
-        self.move_queue.append((Vector3(rot_axis), axis_idx, layer_val, target_angle))
+    def enqueue_twist (self, rot_axis, axis_idx, layer_val, duration = SLOW_DURATION, target_angle = 90.0):
+        self.move_queue.append((Vector3(rot_axis), axis_idx, layer_val, duration, target_angle))
 
     def find_axis_index(self, normal):
         for axis_idx in range(3):
             if normal[axis_idx] != 0: return axis_idx
 
-    def update(self, dt, duration = 0.3):
+    def update(self, dt):
         if self.anim is None and self.move_queue:
-            rot_axis, axis_idx, layer_val, target_angle = self.move_queue.pop(0)
+            rot_axis, axis_idx, layer_val, duration, target_angle = self.move_queue.pop(0)
             self.anim = {
                 "rot_axis": rot_axis,
                 "axis_idx": axis_idx,
@@ -201,18 +229,20 @@ class GraphicRubiksCube:
         rot_axis_idx = self.find_axis_index(rot_axis)
         layer_val = pos[rot_axis_idx]
 
-        if self.animate: self.enqueue_twist(rot_axis, rot_axis_idx, layer_val, 90.0)
+        if self.animate: self.enqueue_twist(rot_axis, rot_axis_idx, layer_val, SLOW_DURATION, 90.0)
         else: self.assign_new_colors(rot_axis, rot_axis_idx, layer_val)
     
-    def twist_face (self, move, clockwise = True):
+    def twist_face (self, move, clockwise = True, twist_count = 1, duration = SLOW_DURATION):
         face_normal = Vector3(MOVE_TO_NORMALS[move])
         norm_axis_idx = self.find_axis_index(face_normal)
         layer_val = face_normal[norm_axis_idx]
 
         rot_axis = -face_normal if clockwise else face_normal
         
-        if self.animate: self.enqueue_twist(rot_axis, norm_axis_idx, layer_val, 90.0)
-        else: self.assign_new_colors(rot_axis, norm_axis_idx, layer_val)
+        if self.animate: self.enqueue_twist(rot_axis, norm_axis_idx, layer_val, duration, 90.0 * twist_count)
+        else:
+            for i in range(twist_count):
+                self.assign_new_colors(rot_axis, norm_axis_idx, layer_val)
 
     def assign_new_colors (self, norm_axis, norm_axis_idx, layer_val):
         def rotate(v):
@@ -225,27 +255,28 @@ class GraphicRubiksCube:
             else: new_cubies[rotate(pos)] = {rotate(normal): color for normal, color in normal_to_color.items()}
 
         self.cubies = new_cubies
-    
+
+    def process_move (self, raw_move, duration = SLOW_DURATION):
+        if raw_move[-1] == "'": self.twist_face(raw_move[0], False, 1, duration)
+        elif len(raw_move) > 1 and raw_move[1:].isdigit(): self.twist_face(raw_move[0], True, int(raw_move[1:]), duration)
+        elif len(raw_move) == 1: self.twist_face(raw_move, True, 1, duration)
+
     def shuffle_cube (self):
         self.reset_cubies()
         self.anim = None
         self.move_queue.clear()
 
-        for _ in range(30):
-            random_move = random.choice(list(MOVE_TO_NORMALS.keys()))
-            random_bool = random.choice([True, False])
-            self.twist_face(random_move, random_bool)
+        scramble = generate_scramble()
+        for move in scramble: self.process_move(move, FAST_DURATION)
+
+        return scramble
 
     def apply_pattern (self, moves_str):
         self.reset_cubies()
         self.anim = None
         self.move_queue.clear()
 
-        moves = []
-        for raw_move in moves_str.split():
-            if raw_move[-1] == "'": moves.append((raw_move[0], False))
-            elif len(raw_move) > 1 and raw_move[1:].isdigit(): moves.extend([(raw_move[0], True)] * int(raw_move[1:]))
-            elif len(raw_move) == 1: moves.append((raw_move[0], True))
-        
-        for move, clockwise in moves:
-            self.twist_face(move, clockwise)
+        pattern = moves_str.split()
+        for raw_move in pattern: self.process_move(raw_move)
+
+        return pattern

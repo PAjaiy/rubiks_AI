@@ -1,5 +1,6 @@
 import pygame
 import pygame_gui
+import textwrap
 
 PATTERN_TO_MOVES = {
     "Solved": "",
@@ -29,15 +30,22 @@ class Rubiks_GUI:
         self.dropdown_y = self.content_padding + self.content_gap + self.button_height
         self.dropdown_height, self.dropdown_vert_span = dropdown_height, dropdown_vert_span
 
-        self.lock_y = self.dropdown_y + self.dropdown_height + self.dropdown_vert_span + self.content_gap
+        self.moves_y = self.dropdown_y + self.dropdown_height + self.content_gap
+        self.moves_height = self.dropdown_vert_span - self.content_gap
+        self.move_line_height = 20
+
+        self.lock_y = self.moves_y + self.dropdown_vert_span
 
         self.controls_height = screen_height - content_padding - 20 - self.lock_y - self.content_gap
 
         self.shuffle_btn = self.create_shuffle_btn()
         self.solve_btn = self.create_solve_btn()
         self.dropdown = self.create_dropdown()
+        self.moves_panel, self.moves_header, self.moves_display, self.move_labels = self.create_moves_panel()
         self.checkbox = self.create_checkbox()
         self.controls_box = self.create_controls_box()
+
+        self.set_moves("Move Sequence", [])
     
     def create_shuffle_btn (self):
         return pygame_gui.elements.UIButton(
@@ -82,7 +90,8 @@ class Rubiks_GUI:
         controls_html = (
             "right-click + drag to rotate view<br>"
             "left-click + swipe to twist a face<br>"
-            "move keys to turn (+ shift for ccw)"
+            "move keys to turn (+ shift for ccw)<br>"
+            "press v to reset view"
         )
 
         return pygame_gui.elements.UITextBox(
@@ -91,3 +100,63 @@ class Rubiks_GUI:
             manager = self.ui_manager,
             object_id = pygame_gui.core.ObjectID(object_id="#controls_box")
         )
+
+    def create_moves_panel (self):
+        moves_panel = pygame_gui.elements.UIPanel(
+            relative_rect = pygame.Rect((self.sidebar_x, self.moves_y), (self.content_width, self.moves_height)),
+            manager = self.ui_manager,
+            object_id = pygame_gui.core.ObjectID(object_id="#moves_panel")
+        )
+
+        moves_header = pygame_gui.elements.UILabel(
+            relative_rect = pygame.Rect((0, 0), (self.content_width, 26)),
+            text = "Moves",
+            manager = self.ui_manager,
+            container = moves_panel,
+            object_id = pygame_gui.core.ObjectID(object_id="#moves_header")
+        )
+
+        moves_display = pygame_gui.elements.UIPanel(
+            relative_rect = pygame.Rect((0, 30), (self.content_width, self.moves_height - 30)),
+            manager = self.ui_manager,
+            container = moves_panel,
+            object_id = pygame_gui.core.ObjectID(object_id="#move_display")
+        )
+
+        labels = [
+            pygame_gui.elements.UILabel(
+                relative_rect=pygame.Rect((0, 0), (self.content_width, self.move_line_height)),
+                text = "",
+                manager = self.ui_manager,
+                container = moves_display,
+                object_id = pygame_gui.core.ObjectID(object_id="#moves_label")
+            )
+            for _ in range(3)
+        ]
+
+        return moves_panel, moves_header, moves_display, labels
+
+    def set_moves(self, title, moves):
+        if not moves:
+            self.moves_header.set_text(title)
+            self.set_lines(["Waiting for moves..."])
+            return
+
+        self.moves_header.set_text(f"{title} ({len(moves)})")
+        full_str = " ".join(moves)
+
+        chars_per_line = max(12, (self.content_width - 20) // 8)
+        lines = textwrap.wrap(full_str, width = chars_per_line)[:len(self.move_labels)]
+        self.set_lines(lines)
+
+    def set_lines(self, lines):
+        total_text_height = len(lines) * self.move_line_height
+        start_y = (self.moves_height - total_text_height - 30) // 2
+
+        for i, label in enumerate(self.move_labels):
+            if i < len(lines):
+                label.set_text(lines[i])
+                label.set_relative_position((0, start_y + i * self.move_line_height))
+                label.show()
+            else:
+                label.hide()

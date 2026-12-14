@@ -88,13 +88,14 @@ if __name__ == "__main__":
                 break
 
             if event.type == pygame_gui.UI_BUTTON_PRESSED:
-                if event.ui_element == gui.shuffle_btn: cube.shuffle_cube()
-                elif event.ui_element == gui.solve_btn:
+                if event.ui_element == gui.shuffle_btn:
+                    gui.set_moves("Shuffle", cube.shuffle_cube())
+                elif event.ui_element == gui.solve_btn and cube.anim == None:
                     pass
 
             elif event.type == pygame_gui.UI_DROP_DOWN_MENU_CHANGED:
                 if event.ui_element == gui.dropdown:
-                    cube.apply_pattern(ui.PATTERN_TO_MOVES[event.text])
+                    gui.set_moves("Pattern", cube.apply_pattern(ui.PATTERN_TO_MOVES[event.text]))
 
             if gui.ui_manager.process_events(event):
                 continue
@@ -103,6 +104,8 @@ if __name__ == "__main__":
                 if cube.anim == None and event.key in TWIST_KEYS:
                     clockwise = not bool(event.mod & pygame.KMOD_SHIFT)
                     cube.twist_face(TWIST_KEYS[event.key], clockwise = clockwise)
+                elif event.key == pygame.K_v:
+                    cube.camera = rubiks_cube.CubeCamera(45, 20)
 
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if event.button == 3: orbiting = True
@@ -125,7 +128,7 @@ if __name__ == "__main__":
                     grabbed_state = None
 
                     if (disp[0]**2 + disp[1]**2) ** 0.5 > 20: cube.process_swipe(pos, normal, disp, cube_center)
-        
+
         cube.update(time_delta)
         gui.ui_manager.update(time_delta)
 

@@ -71,6 +71,59 @@
             "normal_border": "#cbd5e1"
         }
     },
+    "#moves_panel": {
+        "colours": {
+            "dark_bg": "#00000000",
+            "normal_border": "#00000000"
+        },
+        "misc": {
+            "border_width": "0",
+            "shadow_width": "0",
+            "margins": "0,0,0,0"
+        }
+    },
+    "#move_display": {
+        "colours": {
+            "dark_bg": "#e4ebf5",
+            "normal_text": "#1e293b",
+            "normal_border": "#cbd5e1"
+        },
+        "font": {
+            "name": "rubik",
+            "size": "13"
+        },
+        "misc": {
+            "border_width": "1",
+            "padding": "8,8"
+        }
+    },
+    "#moves_header": {
+        "colours": {
+            "normal_text": "#1e293b"
+        },
+        "font": {
+            "name": "rubik",
+            "size": "14",
+            "bold": "1"
+        },
+        "misc": {
+            "text_horiz_alignment": "center",
+            "text_vert_alignment": "center"
+        }
+    },
+    "#moves_label": {
+        "colours": {
+            "normal_text": "#334155"
+        },
+        "font": {
+            "name": "rubik",
+            "size": "15"
+        },
+        "misc": {
+            "text_horiz_alignment": "center",
+            "text_vert_alignment": "center"
+        }
+    },
     "check_box": {
         "misc": {
             "border_width": "1"
@@ -96,7 +149,7 @@
         },
         "font": {
             "name": "rubik",
-            "size": "15"
+            "size": "14"
         },
         "misc": {
             "border_width": "1",
