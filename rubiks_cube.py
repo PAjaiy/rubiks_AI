@@ -89,6 +89,7 @@ class GraphicRubiksCube:
         self.cubies = {}
         self.camera = CubeCamera(yaw_deg, pitch_deg)
 
+        self.lock_to_front = False
         self.animate = True
         self.anim = None
         self.move_queue = []
@@ -232,8 +233,25 @@ class GraphicRubiksCube:
         if self.animate: self.enqueue_twist(rot_axis, rot_axis_idx, layer_val, SLOW_DURATION, 90.0)
         else: self.assign_new_colors(rot_axis, rot_axis_idx, layer_val)
     
-    def twist_face (self, move, clockwise = True, twist_count = 1, duration = SLOW_DURATION):
-        face_normal = Vector3(MOVE_TO_NORMALS[move])
+    def get_best_normal(self, move):
+        best_up = Vector3(MOVE_TO_NORMALS[max(BASE_MOVE_SET, key = lambda x: Vector3(MOVE_TO_NORMALS[x]).dot(self.camera.up))])
+
+        perp_moves = [m for m in BASE_MOVE_SET if Vector3(MOVE_TO_NORMALS[m]).dot(best_up) == 0]
+        best_forward = Vector3(MOVE_TO_NORMALS[max(perp_moves, key = lambda x: Vector3(MOVE_TO_NORMALS[x]).dot(self.camera.forward))])
+
+        mod_move_to_normals = {
+            "U": best_up,
+            "D": -best_up,
+            "F": best_forward,
+            "B": -best_forward,
+            "L": -best_up.cross(best_forward),
+            "R": best_up.cross(best_forward)
+        }
+
+        return mod_move_to_normals[move]
+
+    def twist_face (self, move, clockwise = True, twist_count = 1, duration = SLOW_DURATION, lock_to_front = False):
+        face_normal = Vector3(MOVE_TO_NORMALS[move]) if lock_to_front == False else self.get_best_normal(move)
         norm_axis_idx = self.find_axis_index(face_normal)
         layer_val = face_normal[norm_axis_idx]
 

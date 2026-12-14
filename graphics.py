@@ -93,6 +93,14 @@ if __name__ == "__main__":
                 elif event.ui_element == gui.solve_btn and cube.anim == None:
                     pass
 
+            elif event.type == pygame_gui.UI_CHECK_BOX_CHECKED:
+                if event.ui_element == gui.checkbox:
+                    cube.lock_to_front = True
+            
+            elif event.type == pygame_gui.UI_CHECK_BOX_UNCHECKED:
+                if event.ui_element == gui.checkbox:
+                    cube.lock_to_front = False
+
             elif event.type == pygame_gui.UI_DROP_DOWN_MENU_CHANGED:
                 if event.ui_element == gui.dropdown:
                     gui.set_moves("Pattern", cube.apply_pattern(ui.PATTERN_TO_MOVES[event.text]))
@@ -103,7 +111,7 @@ if __name__ == "__main__":
             if event.type == pygame.KEYDOWN:
                 if cube.anim == None and event.key in TWIST_KEYS:
                     clockwise = not bool(event.mod & pygame.KMOD_SHIFT)
-                    cube.twist_face(TWIST_KEYS[event.key], clockwise = clockwise)
+                    cube.twist_face(TWIST_KEYS[event.key], clockwise = clockwise, lock_to_front = cube.lock_to_front)
                 elif event.key == pygame.K_v:
                     cube.camera = rubiks_cube.CubeCamera(45, 20)
 
