@@ -61,7 +61,6 @@ def inside_polygon(pt, poly):
     return inside
 
 if __name__ == "__main__":
-    # pygame starts
     pygame.init()
 
     screen_width = 800
@@ -101,7 +100,7 @@ if __name__ == "__main__":
                 continue
 
             if event.type == pygame.KEYDOWN:
-                if event.key in TWIST_KEYS:
+                if cube.anim == None and event.key in TWIST_KEYS:
                     clockwise = not bool(event.mod & pygame.KMOD_SHIFT)
                     cube.twist_face(TWIST_KEYS[event.key], clockwise = clockwise)
 
@@ -127,6 +126,7 @@ if __name__ == "__main__":
 
                     if (disp[0]**2 + disp[1]**2) ** 0.5 > 20: cube.process_swipe(pos, normal, disp, cube_center)
         
+        cube.update(time_delta)
         gui.ui_manager.update(time_delta)
 
         screen.fill(PANEL_BG_COLOR)

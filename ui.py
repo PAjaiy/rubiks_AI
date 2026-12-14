@@ -14,7 +14,7 @@ PATTERN_TO_MOVES = {
 }
 
 class Rubiks_GUI:
-    def __init__ (self, screen_width, screen_height, content_padding = 30, content_gap = 15, button_height = 42, dropdown_height = 40, dropdown_vert_span = 120):
+    def __init__ (self, screen_width, screen_height, content_padding = 30, content_gap = 15, button_height = 42, dropdown_height = 40, dropdown_vert_span = 132):
         self.ui_manager = pygame_gui.UIManager((screen_width, screen_height), "theme.json")
 
         self.sidebar_width = screen_width - screen_height
@@ -30,6 +30,8 @@ class Rubiks_GUI:
         self.dropdown_height, self.dropdown_vert_span = dropdown_height, dropdown_vert_span
 
         self.lock_y = self.dropdown_y + self.dropdown_height + self.dropdown_vert_span + self.content_gap
+
+        self.controls_height = screen_height - content_padding - 20 - self.lock_y - self.content_gap
 
         self.shuffle_btn = self.create_shuffle_btn()
         self.solve_btn = self.create_solve_btn()
@@ -76,7 +78,7 @@ class Rubiks_GUI:
         return face_lock_checkbox
 
     def create_controls_box (self):
-        controls_y = self.lock_y + 38
+        controls_y = self.lock_y + 25 + self.content_gap
         controls_html = (
             "right-click + drag to rotate view<br>"
             "left-click + swipe to twist a face<br>"
@@ -85,7 +87,7 @@ class Rubiks_GUI:
 
         return pygame_gui.elements.UITextBox(
             html_text = controls_html,
-            relative_rect = pygame.Rect((self.sidebar_x, controls_y), (self.content_width, 118)),
+            relative_rect = pygame.Rect((self.sidebar_x, controls_y), (self.content_width, self.controls_height)),
             manager = self.ui_manager,
             object_id = pygame_gui.core.ObjectID(object_id="#controls_box")
         )
