@@ -105,7 +105,7 @@ class GraphicRubiksCube:
 
         for pos, normal_to_color in self.cubies.items():
             for normal in NORMALS:
-                quad = self.get_raw_poly(pos, normal, 0.5, 0.5)
+                quad = self.get_raw_poly(pos, normal, 0.5, 0.5, 0.05)
                 polygons.append((quad, normal, "C", pos))
             
             for normal, color in normal_to_color.items():

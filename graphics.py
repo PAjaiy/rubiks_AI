@@ -1,16 +1,18 @@
+import ui
 import pygame
 import pygame_gui
+from pygame.math import Vector3
 import pygame.gfxdraw
 import rubiks_cube
 
 COLOR_TO_RGB = {
-    "W": (238, 238, 235),
-    "Y": (235, 198, 25),
-    "B": (26, 86, 175),
-    "G": (28, 155, 88),
-    "R": (192, 42, 54),
-    "O": (232, 96, 24),
-    "C": (15, 15, 15)
+    "W": (252, 252, 250),
+    "Y": (255, 224, 18),
+    "B": (14, 108, 235),
+    "G": (18, 198, 96),
+    "R": (235, 36, 52),
+    "O": (255, 106, 14),
+    "C": (18, 18, 22)
 }
 
 TWIST_KEYS = {
@@ -22,27 +24,21 @@ TWIST_KEYS = {
     pygame.K_b: "B"
 }
 
-PATTERN_TO_MOVES = {
-    "Solved": "",
-    "Checkerboard": "U2 D2 F2 B2 L2 R2",
-    "Cube in a Cube": "F L F U' R U F2 L2 U' L' B D' B' L2 U",
-    "Cube in a Cube in a Cube": "U' L' U' F' R2 B' R F U B2 U B' L U' F U R F'",
-    "Superflip": "U R2 F B R B2 R U2 L B2 R U' D' R2 F R' L B2 U2 F2",
-    "Anaconda": "L U B' U' R L' B R' F B' D R D' F'",
-    "Python": "F2 R' B' U R' L F' L F' B D' R B L2",
-    "Cross": "U F B' L2 U2 L2 F' B U2 L2 U",
-    "Six Spots": "U D' R L' F B' U D'",
-}
-
-LIGHT_GREY = (33, 33, 33)
-DARK_GREY = (30, 30, 30)
+PANEL_BG_COLOR = (234, 240, 248)
+CUBE_BG_COLOR = (226, 232, 240)
+DIVIDER_COLOR = (188, 198, 212)
 DEEP_GREY = (10, 10, 10)
 
-LIGHT_DIR = pygame.math.Vector3(-0.35, 0.85, 0.4).normalize()
+# print(pygame.font.get_fonts())
 
-def correct_color(color, normal):
-    facing = max(0.0, normal.dot(LIGHT_DIR))
-    brightness = 0.74 + 0.26 * facing
+LIGHT_SOURCE = Vector3(0, 0, 6)
+
+def correct_color(camera, color, normal, pos):
+    normal_vector = Vector3(normal)
+    cam_normal = camera.to_camera(normal_vector)
+    light_dir = (LIGHT_SOURCE - camera.to_camera(Vector3(pos) + 0.5 * normal_vector)).normalize()
+    facing = max(0.0, cam_normal.dot(light_dir))
+    brightness = 0.8 + 0.2 * facing
     return tuple(min(255, int(c * brightness)) for c in color)
 
 def on_segment(x1, y1, x2, y2, x, y):
@@ -71,22 +67,10 @@ if __name__ == "__main__":
     screen_width = 800
     screen_height = 450
     screen = pygame.display.set_mode((screen_width, screen_height))
-    ui_manager = pygame_gui.UIManager((screen_width, screen_height), "theme.json")
-    clock = pygame.time.Clock()
+    pygame.display.set_caption("rubiks cube")
 
-    shuffle_btn = pygame_gui.elements.UIButton(relative_rect = pygame.Rect((480, 75), (138, 42)), text = "Shuffle", manager = ui_manager)
-    solve_btn = pygame_gui.elements.UIButton(
-        relative_rect = pygame.Rect((632, 75), (138, 42)),
-        text = "Solve",
-        manager = ui_manager,
-        object_id = pygame_gui.core.ObjectID(object_id = "#solve_button")
-    )
-    pattern_dropdown = pygame_gui.elements.UIDropDownMenu(
-        options_list = list(PATTERN_TO_MOVES.keys()),
-        starting_option = "Checkerboard",
-        relative_rect = pygame.Rect((480, 135), (290, 40)),
-        manager = ui_manager,
-    )
+    clock = pygame.time.Clock()
+    gui = ui.Rubiks_GUI(screen_width, screen_height)
 
     cube = rubiks_cube.GraphicRubiksCube(45, 20)
     cube_center = (screen_height / 2, screen_height / 2)
@@ -105,15 +89,15 @@ if __name__ == "__main__":
                 break
 
             if event.type == pygame_gui.UI_BUTTON_PRESSED:
-                if event.ui_element == shuffle_btn: cube.shuffle_cube()
-                elif event.ui_element == solve_btn:
+                if event.ui_element == gui.shuffle_btn: cube.shuffle_cube()
+                elif event.ui_element == gui.solve_btn:
                     pass
 
             elif event.type == pygame_gui.UI_DROP_DOWN_MENU_CHANGED:
-                if event.ui_element == pattern_dropdown:
-                    cube.apply_pattern(PATTERN_TO_MOVES[event.text])
+                if event.ui_element == gui.dropdown:
+                    cube.apply_pattern(ui.PATTERN_TO_MOVES[event.text])
 
-            if ui_manager.process_events(event):
+            if gui.ui_manager.process_events(event):
                 continue
 
             if event.type == pygame.KEYDOWN:
@@ -143,14 +127,15 @@ if __name__ == "__main__":
 
                     if (disp[0]**2 + disp[1]**2) ** 0.5 > 20: cube.process_swipe(pos, normal, disp, cube_center)
         
-        ui_manager.update(time_delta)
+        gui.ui_manager.update(time_delta)
 
-        screen.fill(LIGHT_GREY)
+        screen.fill(PANEL_BG_COLOR)
         cube_rect = pygame.Rect(0, 0, screen_height, screen_height)
-        pygame.draw.rect(screen, DARK_GREY, cube_rect)
+        pygame.draw.rect(screen, CUBE_BG_COLOR, cube_rect)
+        pygame.draw.line(screen, DIVIDER_COLOR, (screen_height, 0), (screen_height, screen_height), 2)
 
-        for proj_poly, color, normal, _ in projected_polygons:
-            rgb = correct_color(COLOR_TO_RGB[color], cube.camera.to_camera(normal))
+        for proj_poly, color, normal, pos in projected_polygons:
+            rgb = correct_color(cube.camera, COLOR_TO_RGB[color], normal, pos)
             pygame.draw.polygon(screen, rgb, proj_poly, width=0)
 
             if color != "C":
@@ -160,7 +145,7 @@ if __name__ == "__main__":
             else:
                 pygame.draw.polygon(screen, DEEP_GREY, proj_poly, width=1)
 
-        ui_manager.draw_ui(screen)
+        gui.ui_manager.draw_ui(screen)
         pygame.display.update()
 
     pygame.quit()
