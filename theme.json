@@ -99,7 +99,7 @@
     },
     "#moves_header": {
         "colours": {
-            "normal_text": "#1e293b"
+            "normal_text": "#334155"
         },
         "font": {
             "name": "rubik",
@@ -143,9 +143,9 @@
     },
     "#controls_box": {
         "colours": {
-            "dark_bg": "#e4ebf5",
-            "normal_text": "#334155",
-            "normal_border": "#cbd5e1"
+            "dark_bg": "#334155",
+            "normal_text": "#e4ebf5",
+            "normal_border": "#1f2d41"
         },
         "font": {
             "name": "rubik",

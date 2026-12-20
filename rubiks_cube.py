@@ -31,7 +31,7 @@ MODIFIERS = ["", "'", "2"]
 BASE_MOVE_SET = ["U", "D", "L", "R", "F", "B"]
 NORMALS = [(0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1), (1, 0, 0), (0, -1, 0)]
 
-FAST_DURATION = 0.10
+FAST_DURATION = 0.20
 SLOW_DURATION = 0.35
 
 def generate_scramble (length = 20):

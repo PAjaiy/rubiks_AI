@@ -88,10 +88,10 @@ class Rubiks_GUI:
     def create_controls_box (self):
         controls_y = self.lock_y + 25 + self.content_gap
         controls_html = (
-            "right-click + drag to rotate view<br>"
-            "left-click + swipe to twist a face<br>"
-            "move keys to turn (+ shift for ccw)<br>"
-            "press v to reset view"
+            "'right-click + drag' to rotate view<br>"
+            "'left-click + swipe' to twist a face<br>"
+            "'UDLRFB' to turn (+ Shift for CCW)<br>"
+            "press V to reset view"
         )
 
         return pygame_gui.elements.UITextBox(
@@ -110,7 +110,7 @@ class Rubiks_GUI:
 
         moves_header = pygame_gui.elements.UILabel(
             relative_rect = pygame.Rect((0, 0), (self.content_width, 26)),
-            text = "Moves",
+            text = "Move Sequence",
             manager = self.ui_manager,
             container = moves_panel,
             object_id = pygame_gui.core.ObjectID(object_id="#moves_header")
@@ -138,11 +138,11 @@ class Rubiks_GUI:
 
     def set_moves(self, title, moves):
         if not moves:
-            self.moves_header.set_text(title)
+            self.moves_header.set_text("Move Sequence")
             self.set_lines(["Waiting for moves..."])
             return
 
-        self.moves_header.set_text(f"{title} ({len(moves)})")
+        self.moves_header.set_text(f"{title} - {len(moves)} moves")
         full_str = " ".join(moves)
 
         chars_per_line = max(12, (self.content_width - 20) // 8)
