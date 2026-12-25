@@ -1,55 +1,9 @@
 import math
-import random
-from itertools import product
 from pygame.math import Vector3
 
-NORMAL_TO_COLOR = {
-    (0, 1, 0): "W",
-    (0, 0, 1): "G",
-    (1, 0, 0): "R",
-    (0, 0, -1): "B",
-    (-1, 0, 0): "O",
-    (0, -1, 0): "Y"
-}
-
-MOVE_TO_NORMALS = {
-    "U": (0, 1, 0),
-    "D": (0, -1, 0),
-    "L": (-1, 0, 0),
-    "R": (1, 0, 0),
-    "F": (0, 0, 1),
-    "B": (0, 0, -1)
-}
-
-FACE_AXES = {
-    "U": 0, "D": 0,
-    "L": 1, "R": 1,
-    "F": 2, "B": 2
-}
-
-MODIFIERS = ["", "'", "2"]
-BASE_MOVE_SET = ["U", "D", "L", "R", "F", "B"]
-NORMALS = [(0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1), (1, 0, 0), (0, -1, 0)]
-
-FAST_DURATION = 0.20
-SLOW_DURATION = 0.35
-
-def generate_scramble (length = 20):
-    scramble = []
-    prev_face, prev2_face = None, None
-    
-    while len(scramble) < length:
-        face = random.choice(BASE_MOVE_SET)
-        move = face + random.choice(MODIFIERS)
-
-        if face == prev_face: continue
-        if prev2_face and FACE_AXES[face] == FACE_AXES[prev_face] == FACE_AXES[prev2_face]: continue
-
-        scramble.append(move)
-        prev2_face = prev_face
-        prev_face = face
-
-    return scramble
+import solver
+from constants import *
+from helpers import *
 
 class CubeCamera:
     def __init__ (self, cube_yaw = 0, cube_pitch = 0, fov = 1050, camera_distance = 15.0):
@@ -96,35 +50,12 @@ class GraphicRubiksCube:
         self.reset_cubies()
 
     def reset_cubies(self):
-        self.cubies = {
-            pos : {
-                normal : color for normal, color in NORMAL_TO_COLOR.items()
-                if sum(p * n for p, n in zip(pos, normal)) > 0
-            } 
-            for pos in product((-1, 0, 1), repeat=3) 
-            if any(pos)
-        }
+        self.cubies = generate_fresh_cubies()
 
     def enqueue_twist (self, rot_axis, axis_idx, layer_val, duration = SLOW_DURATION, target_angle = 90.0):
         self.move_queue.append((Vector3(rot_axis), axis_idx, layer_val, duration, target_angle))
 
-    def find_axis_index(self, normal):
-        for axis_idx in range(3):
-            if normal[axis_idx] != 0: return axis_idx
-
     def update(self, dt):
-        if self.anim is None and self.move_queue:
-            rot_axis, axis_idx, layer_val, duration, target_angle = self.move_queue.pop(0)
-            self.anim = {
-                "rot_axis": rot_axis,
-                "axis_idx": axis_idx,
-                "layer_val": layer_val,
-                "target_angle": target_angle,
-                "elapsed": 0.0,
-                "duration": duration * (abs(target_angle) / 90.0),
-                "angle": 0.0
-            }
-        
         if self.anim is not None:
             self.anim["elapsed"] += dt
             t = min(1.0, self.anim["elapsed"] / self.anim["duration"])
@@ -133,8 +64,20 @@ class GraphicRubiksCube:
 
             if t >= 1.0:
                 steps = int(self.anim["target_angle"] / 90.0)
-                for _ in range(steps): self.assign_new_colors(self.anim["rot_axis"], self.anim["axis_idx"], self.anim["layer_val"])
+                for _ in range(steps): self.cubies = get_new_colors(self.cubies, self.anim["rot_axis"], self.anim["axis_idx"], self.anim["layer_val"])
                 self.anim = None
+        if self.anim is None:
+            if self.move_queue:
+                rot_axis, axis_idx, layer_val, duration, target_angle = self.move_queue.pop(0)
+                self.anim = {
+                    "rot_axis": rot_axis,
+                    "axis_idx": axis_idx,
+                    "layer_val": layer_val,
+                    "target_angle": target_angle,
+                    "elapsed": 0.0,
+                    "duration": duration * (abs(target_angle) / 90.0),
+                    "angle": 0.0
+                }
 
     def update_rotation (self, yaw_deg, pitch_deg):
         self.camera.rotate_camera(-yaw_deg, -pitch_deg)
@@ -227,13 +170,13 @@ class GraphicRubiksCube:
         normal_vector = Vector3(normal)
         rot_axis = normal_vector.cross(tangent)
 
-        rot_axis_idx = self.find_axis_index(rot_axis)
+        rot_axis_idx = find_axis_index(rot_axis)
         layer_val = pos[rot_axis_idx]
 
         if self.animate: self.enqueue_twist(rot_axis, rot_axis_idx, layer_val, SLOW_DURATION, 90.0)
-        else: self.assign_new_colors(rot_axis, rot_axis_idx, layer_val)
+        else: self.cubies = get_new_colors(self.cubies, rot_axis, rot_axis_idx, layer_val)
     
-    def get_best_normal(self, move):
+    def get_best_normal (self, move):
         best_up = Vector3(MOVE_TO_NORMALS[max(BASE_MOVE_SET, key = lambda x: Vector3(MOVE_TO_NORMALS[x]).dot(self.camera.up))])
 
         perp_moves = [m for m in BASE_MOVE_SET if Vector3(MOVE_TO_NORMALS[m]).dot(best_up) == 0]
@@ -252,27 +195,15 @@ class GraphicRubiksCube:
 
     def twist_face (self, move, clockwise = True, twist_count = 1, duration = SLOW_DURATION, lock_to_front = False):
         face_normal = Vector3(MOVE_TO_NORMALS[move]) if lock_to_front == False else self.get_best_normal(move)
-        norm_axis_idx = self.find_axis_index(face_normal)
+        norm_axis_idx = find_axis_index(face_normal)
         layer_val = face_normal[norm_axis_idx]
 
         rot_axis = -face_normal if clockwise else face_normal
         
         if self.animate: self.enqueue_twist(rot_axis, norm_axis_idx, layer_val, duration, 90.0 * twist_count)
         else:
-            for i in range(twist_count):
-                self.assign_new_colors(rot_axis, norm_axis_idx, layer_val)
-
-    def assign_new_colors (self, norm_axis, norm_axis_idx, layer_val):
-        def rotate(v):
-            r = Vector3(v).rotate(90, norm_axis)
-            return (round(r.x), round(r.y), round(r.z))
-
-        new_cubies = {}
-        for pos, normal_to_color in self.cubies.items():
-            if pos[norm_axis_idx] != layer_val: new_cubies[pos] = normal_to_color
-            else: new_cubies[rotate(pos)] = {rotate(normal): color for normal, color in normal_to_color.items()}
-
-        self.cubies = new_cubies
+            for _ in range(twist_count):
+                self.cubies = get_new_colors(self.cubies, rot_axis, norm_axis_idx, layer_val)
 
     def process_move (self, raw_move, duration = SLOW_DURATION):
         if raw_move[-1] == "'": self.twist_face(raw_move[0], False, 1, duration)
@@ -298,3 +229,14 @@ class GraphicRubiksCube:
         for raw_move in pattern: self.process_move(raw_move)
 
         return pattern
+
+    def solve (self):
+        shuffle_state = solver.to_cube_state(self.cubies)
+        solve_moves = solver.get_soln_moves(shuffle_state)
+
+        self.anim = None
+        self.move_queue.clear()
+
+        for move in solve_moves: self.process_move(move)
+
+        return solve_moves

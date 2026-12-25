@@ -2,17 +2,7 @@ import pygame
 import pygame_gui
 import textwrap
 
-PATTERN_TO_MOVES = {
-    "Solved": "",
-    "Checkerboard": "U2 D2 F2 B2 L2 R2",
-    "Cube in a Cube": "F L F U' R U F2 L2 U' L' B D' B' L2 U",
-    "Cube in a Cube in a Cube": "U' L' U' F' R2 B' R F U B2 U B' L U' F U R F'",
-    "Superflip": "U R2 F B R B2 R U2 L B2 R U' D' R2 F R' L B2 U2 F2",
-    "Anaconda": "L U B' U' R L' B R' F B' D R D' F'",
-    "Python": "F2 R' B' U R' L F' L F' B D' R B L2",
-    "Cross": "U F B' L2 U2 L2 F' B U2 L2 U",
-    "Six Spots": "U D' R L' F B' U D'",
-}
+from constants import PATTERN_TO_MOVES
 
 class Rubiks_GUI:
     def __init__ (self, screen_width, screen_height, content_padding = 30, content_gap = 15, button_height = 42, dropdown_height = 40, dropdown_vert_span = 132):
@@ -143,9 +133,9 @@ class Rubiks_GUI:
             return
 
         self.moves_header.set_text(f"{title} - {len(moves)} moves")
-        full_str = " ".join(moves)
+        full_str = "  ".join(moves)
 
-        chars_per_line = max(12, (self.content_width - 20) // 8)
+        chars_per_line = max(12, (self.content_width - 20) // 7)
         lines = textwrap.wrap(full_str, width = chars_per_line)[:len(self.move_labels)]
         self.set_lines(lines)
 
