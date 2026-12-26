@@ -1,3 +1,6 @@
+import threading
+import queue
+
 import pygame
 import pygame_gui
 import pygame.gfxdraw
@@ -25,9 +28,48 @@ if __name__ == "__main__":
     cube = rubiks_cube.GraphicRubiksCube(45, 20)
     cube_center = (screen_height / 2, screen_height / 2)
 
+    solver_result = queue.Queue()
+    
+    is_solving = False
     running = True
     orbiting = False
     grabbed_state = None
+
+    def check_solver():
+        global is_solving
+
+        try:
+            status, result = solver_result.get_nowait()
+        except queue.Empty:
+            return
+
+        is_solving = False
+
+        if status == "success":
+            cube.anim = None
+            cube.move_queue.clear()
+
+            for move in result: cube.process_move(move)
+            gui.set_moves("Solve", result)
+        
+        else: print("Solver error:", result)
+
+    def start_solving():
+        global is_solving
+
+        if is_solving: return
+        is_solving = True
+
+        shuffle_state = solver.to_cube_state(cube.cubies)
+
+        def worker():
+            try:
+                solution = solver.get_soln_moves(shuffle_state)
+                solver_result.put(("success", solution))
+            except Exception as e:
+                solver_result.put(("error", e))
+
+        threading.Thread(target=worker, daemon=True).start()
 
     while running:
         time_delta = clock.tick(60) / 1000.0
@@ -38,11 +80,13 @@ if __name__ == "__main__":
                 running = False
                 break
 
+            if is_solving: continue
+
             if event.type == pygame_gui.UI_BUTTON_PRESSED:
                 if event.ui_element == gui.shuffle_btn:
                     gui.set_moves("Shuffle", cube.shuffle_cube())
                 elif event.ui_element == gui.solve_btn and cube.anim == None:
-                    gui.set_moves("Solve", cube.solve())
+                    start_solving()
 
             elif event.type == pygame_gui.UI_CHECK_BOX_CHECKED:
                 if event.ui_element == gui.checkbox:
@@ -90,6 +134,7 @@ if __name__ == "__main__":
 
         cube.update(time_delta)
         gui.ui_manager.update(time_delta)
+        check_solver()
 
         screen.fill(PANEL_BG_COLOR)
         cube_rect = pygame.Rect(0, 0, screen_height, screen_height)

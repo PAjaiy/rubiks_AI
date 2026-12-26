@@ -1,7 +1,6 @@
 import math
 from pygame.math import Vector3
 
-import solver
 from constants import *
 from helpers import *
 
@@ -229,14 +228,3 @@ class GraphicRubiksCube:
         for raw_move in pattern: self.process_move(raw_move)
 
         return pattern
-
-    def solve (self):
-        shuffle_state = solver.to_cube_state(self.cubies)
-        solve_moves = solver.get_soln_moves(shuffle_state)
-
-        self.anim = None
-        self.move_queue.clear()
-
-        for move in solve_moves: self.process_move(move)
-
-        return solve_moves
