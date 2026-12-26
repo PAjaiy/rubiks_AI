@@ -2,7 +2,7 @@ import pickle
 from pathlib import Path
 
 from math import factorial
-from itertools import combinations
+from itertools import combinations, permutations
 from collections import deque
 
 from constants import *
@@ -16,6 +16,18 @@ UD_SLICE_COMBINATIONS = list(combinations(range(12), 4))
 UD_SLICE_TO_INT = {
     positions: i
     for i, positions in enumerate(UD_SLICE_COMBINATIONS)
+}
+
+EDGE_8_PERMUTATIONS = list(permutations(range(8)))
+EDGE_8_TO_INT = {
+    positions: i
+    for i, positions in enumerate(EDGE_8_PERMUTATIONS)
+}
+
+EDGE_4_PERMUTATIONS = list(permutations(range(8, 12)))
+EDGE_4_TO_INT = {
+    positions: i
+    for i, positions in enumerate(EDGE_4_PERMUTATIONS)
 }
 
 get_co_int = lambda co: sum(co[i] * (3 ** (6-i)) for i in range(7))
@@ -138,6 +150,18 @@ def load (reload = False):
         
         eo_table.append(cur_coord_dict)
     
+    cp_table = []
+    for coord in range(40320):
+        cur_cp = get_cp(coord)
+        cur_coord_dict = {}
+
+        for move in PHASE2_MOVES:
+            move_cp = MOVE_CYCLES[move]["corner_perm"]
+            new_cp = [cur_cp[move_cp[i]] for i in range(8)]
+            cur_coord_dict[move] = get_cp_int(new_cp)
+
+        cp_table.append(cur_coord_dict)
+    
     ud_slice_table = []
     for coord in range(495):
         current_positions = set(UD_SLICE_COMBINATIONS[coord])
@@ -154,6 +178,40 @@ def load (reload = False):
             cur_coord_dict[move] = UD_SLICE_TO_INT[new_positions]
 
         ud_slice_table.append(cur_coord_dict)
+
+    edge_8_table = []
+    for coord in range(40320):
+        current_positions = EDGE_8_PERMUTATIONS[coord]
+        cur_coord_dict = {}
+
+        for move in PHASE2_MOVES:
+            move_ep = MOVE_CYCLES[move]["edge_perm"]
+
+            new_positions = tuple(
+                current_positions[move_ep[i]]
+                for i in range(8)
+            )
+
+            cur_coord_dict[move] = EDGE_8_TO_INT[new_positions]
+            
+        edge_8_table.append(cur_coord_dict)
+
+    edge_4_table = []
+    for coord in range(24):
+        current_positions = EDGE_4_PERMUTATIONS[coord]
+        cur_coord_dict = {}
+
+        for move in PHASE2_MOVES:
+            move_ep = MOVE_CYCLES[move]["edge_perm"]
+
+            new_positions = tuple(
+                current_positions[move_ep[i] - 8]
+                for i in range(8, 12)
+            )
+
+            cur_coord_dict[move] = EDGE_4_TO_INT[new_positions]
+            
+        edge_4_table.append(cur_coord_dict)
 
     co_slice_prune = [-1] * 2187 * 495
     eo_slice_prune = [-1] * 2048 * 495
@@ -199,12 +257,58 @@ def load (reload = False):
                 eo_slice_prune[next_index] = eo_slice_prune[cur_index] + 1
                 queue.append(next_state)
 
+    cp_slice_prune = [-1] * 40320 * 24
+    edge8_slice_prune = [-1] * 40320 * 24
+
+    queue = deque([(0, 0)])
+    cp_slice_prune[0] = 0
+    edge8_slice_prune[0] = 0
+
+    while queue:
+        cur_state = queue.popleft()
+        cur_cp, cur_ud_slice = cur_state
+        cur_index = cur_cp * 24 + cur_ud_slice
+
+        for move in PHASE2_MOVES:
+            next_cp = cp_table[cur_cp][move]
+            next_ud_slice = edge_4_table[cur_ud_slice][move]
+
+            next_state = (next_cp, next_ud_slice)
+            next_index = next_cp * 24 + next_ud_slice
+
+            if cp_slice_prune[next_index] == -1:
+                cp_slice_prune[next_index] = cp_slice_prune[cur_index] + 1
+                queue.append(next_state)
+    
+    queue = deque([(0, 0)])
+
+    while queue:
+        cur_state = queue.popleft()
+        cur_edge8, cur_ud_slice = cur_state
+        cur_index = cur_edge8 * 24 + cur_ud_slice
+
+        for move in PHASE2_MOVES:
+            next_edge8 = edge_8_table[cur_edge8][move]
+            next_ud_slice = edge_4_table[cur_ud_slice][move]
+
+            next_state = (next_edge8, next_ud_slice)
+            next_index = next_edge8 * 24 + next_ud_slice
+
+            if edge8_slice_prune[next_index] == -1:
+                edge8_slice_prune[next_index] = edge8_slice_prune[cur_index] + 1
+                queue.append(next_state)
+
     TABLES = {
         "co": co_table,
         "eo": eo_table,
+        "cp": cp_table,
         "ud_slice": ud_slice_table,
+        "edge_8": edge_8_table,
+        "edge_4": edge_4_table,
         "co_slice_prune": co_slice_prune,
-        "eo_slice_prune": eo_slice_prune
+        "eo_slice_prune": eo_slice_prune,
+        "cp_slice_prune": cp_slice_prune,
+        "edge8_slice_prune": edge8_slice_prune
     }
 
     with TABLE_FILE.open("wb") as file:
@@ -299,6 +403,36 @@ def phase1_dfs (co, eo, ud_slice, bound, depth, prev_face, path):
 
     return False
 
+def phase2_dfs (cp, edge8, ud_slice, bound, depth, prev_face, path):
+    cp_index = cp * 24 + ud_slice
+    edge8_index = edge8 * 24 + ud_slice
+
+    max_moves_left = max(
+        TABLES["cp_slice_prune"][cp_index],
+        TABLES["edge8_slice_prune"][edge8_index]
+    )
+
+    if max_moves_left == 0: return True
+    if depth + max_moves_left > bound: return False
+
+    for move in PHASE2_MOVES:
+        if move[0] == prev_face: continue
+
+        new_cp = TABLES["cp"][cp][move]
+        new_edge8 = TABLES["edge_8"][edge8][move]
+        new_ud_slice = TABLES["edge_4"][ud_slice][move]
+
+        path.append(move)
+        if phase2_dfs(
+            new_cp, new_edge8, new_ud_slice, bound, depth + 1,
+            move[0], path
+        ):
+            return True
+
+        path.pop()
+
+    return False
+
 def phase1_search (co, eo, ud_slice):
     path = []
 
@@ -313,14 +447,35 @@ def phase1_search (co, eo, ud_slice):
 
         bound += 1
 
-def get_soln_moves (state):
-    state_coords = {
-        "cp": get_cp_int(state.cp),
-        "co": get_co_int(state.co),
-        "ep": get_ep_int(state.ep),
-        "eo": get_eo_int(state.eo)
-    }
+def phase2_search (cp, edge8, ud_slice):
+    path = []
 
+    bound = max(
+        TABLES["cp_slice_prune"][cp * 24 + ud_slice],
+        TABLES["edge8_slice_prune"][edge8 * 24 + ud_slice]
+    )
+
+    while True:
+        if phase2_dfs(cp, edge8, ud_slice, bound, 0, None, path):
+            return path
+
+        bound += 1
+
+def get_soln_moves (state):
     ud_slice = UD_SLICE_TO_INT[tuple(i for i in range(12) if state.ep[i] in (8, 9, 10, 11))]
-    phase1_path = phase1_search(state_coords["co"], state_coords["eo"], ud_slice)
-    return phase1_path
+    phase1_path = phase1_search(
+        get_co_int(state.co),
+        get_eo_int(state.eo),
+        ud_slice
+    )
+
+    for move in phase1_path: state = apply_move(state, move)
+
+    edge8 = EDGE_8_TO_INT[tuple(state.ep[:8])]
+    ud_slice = EDGE_4_TO_INT[tuple(state.ep[8:])]
+    phase2_path = phase2_search(
+        get_cp_int(state.cp),
+        edge8, ud_slice
+    )
+
+    return phase1_path + phase2_path

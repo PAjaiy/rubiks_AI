@@ -70,7 +70,10 @@ EDGE_COLORS_SET = [frozenset([NORMAL_TO_COLOR[edge_normal] for edge_normal in ed
 
 MODIFIERS = ["", "'", "2"]
 BASE_MOVE_SET = ["U", "D", "L", "R", "F", "B"]
+
 ALL_MOVES = [base_move + modif for base_move in BASE_MOVE_SET for modif in MODIFIERS]
+PHASE2_MOVES = ["U", "U'", "U2", "D", "D'", "D2", "R2", "L2", "F2", "B2"]
+
 FULL_MOVE_SET = [(base_move, modif) for base_move in BASE_MOVE_SET for modif in MODIFIERS]
 NORMALS = [(0, 1, 0), (0, 0, 1), (-1, 0, 0), (0, 0, -1), (1, 0, 0), (0, -1, 0)]
 

@@ -9,7 +9,7 @@ import rubiks_cube
 from helpers import *
 
 if __name__ == "__main__":
-    reload_opt = input("Do you want to re-load the solver tables? (Y/y to accept) ")
+    reload_opt = input("Do you want to re-load the solver tables? (optional; Y/y to accept) ")
     solver.load(reload_opt.lower() == "y")
 
     pygame.init()
