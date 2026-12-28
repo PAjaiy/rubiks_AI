@@ -2,11 +2,14 @@ import pygame
 import pygame_gui
 import textwrap
 
+from pathlib import Path
+
 from constants import PATTERN_TO_MOVES
 
 class Rubiks_GUI:
     def __init__ (self, screen_width, screen_height, content_padding = 30, content_gap = 15, button_height = 42, dropdown_height = 40, dropdown_vert_span = 132):
-        self.ui_manager = pygame_gui.UIManager((screen_width, screen_height), "theme.json")
+        theme_path = Path(__file__).parent / "theme.json"
+        self.ui_manager = pygame_gui.UIManager((screen_width, screen_height), theme_path)
 
         self.sidebar_width = screen_width - screen_height
         self.sidebar_x = screen_height + content_padding
